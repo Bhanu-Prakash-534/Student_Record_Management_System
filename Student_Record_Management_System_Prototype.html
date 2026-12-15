@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student Record Management System – Prototype</title>
+<style>
+:root{--navy:#142b4a;--blue:#2764a0;--teal:#1e918c;--bg:#f3f6fa;--line:#dce4ec;--text:#243244}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.45 system-ui,Segoe UI,Arial;color:var(--text)}
+header{background:var(--navy);color:white;padding:22px clamp(16px,4vw,48px);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:clamp(20px,3vw,28px);margin:0}header p{margin:4px 0 0;color:#c8d6e5}
+main{max-width:1200px;margin:24px auto;padding:0 16px}.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 5px 18px #1c35500b}
+h2{font-size:18px;color:var(--navy);margin:0 0 16px}.formgrid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px}
+label{display:block;font-size:12px;font-weight:700;color:#5c6b7a;margin-bottom:5px}input,select{width:100%;padding:11px;border:1px solid #cbd6e1;border-radius:8px;font:inherit;background:white}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:700;cursor:pointer;background:var(--blue);color:white}
+button.secondary{background:#e8eef5;color:var(--navy)}button.danger{background:#b93c3c}button:hover{filter:brightness(.95)}
+.actions{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:14px}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.toolbar>div{min-width:180px;flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat{background:#f5f8fb;border:1px solid var(--line);border-radius:10px;padding:14px}.stat small{color:#69798a}.stat strong{display:block;font-size:23px;color:var(--navy);margin-top:4px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line)}th{background:#edf3f8;color:var(--navy);font-size:12px}tbody tr:hover{background:#f7fafc}tr.selected{background:#e5f2f2}
+#summary{font-weight:700;color:#21805a}#summary.alert{color:#bd3333}.muted{color:#6b7b8c;font-size:13px}
+@media(max-width:800px){.formgrid{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:1fr}.formgrid .wide{grid-column:span 2}}
+</style></head><body>
+<header><div><h1>Student Record Management System</h1><p>Interactive browser prototype · JavaFX project concept</p></div><div>CSV-style student records</div></header>
+<main>
+<section class="panel"><h2>Add Student Record</h2>
+<form id="studentForm"><div class="formgrid">
+<div><label for="roll">ROLL NUMBER</label><input id="roll" placeholder="e.g. 23CS101" required></div>
+<div><label for="name">FULL NAME</label><input id="name" placeholder="Student name" required></div>
+<div><label for="branch">BRANCH</label><select id="branch"><option>CSE</option><option>ECE</option><option>EEE</option><option>MECH</option><option>CIVIL</option></select></div>
+<div><label for="date">ENROLLMENT DATE</label><input id="date" type="date" required></div>
+<div><label for="cgpa">CGPA (0–10)</label><input id="cgpa" type="number" min="0" max="10" step=".01" placeholder="8.50" required></div>
+</div><div class="actions"><button type="submit">＋ Add Student</button><button type="reset" class="secondary">Clear Form</button><span id="message" class="muted" role="status"></span></div></form></section>
+<section class="panel"><h2>Student Records</h2><div class="toolbar">
+<div><label for="filter">FILTER BY BRANCH</label><select id="filter"><option>All</option><option>CSE</option><option>ECE</option><option>EEE</option><option>MECH</option><option>CIVIL</option></select></div>
+<div><label for="search">SEARCH ROLL NUMBER OR NAME</label><input id="search" placeholder="Type to search…"></div>
+<div style="flex:0 0 auto"><label>&nbsp;</label><button id="delete" class="danger">Delete Selected</button></div>
+<div style="flex:0 0 auto"><label>&nbsp;</label><button id="export" class="secondary">Export CSV</button></div>
+</div><p class="muted">Select a row to delete it. Search and branch filters do not modify stored records.</p>
+<div class="tablewrap"><table><thead><tr><th>Roll No</th><th>Student Name</th><th>Branch</th><th>Enrollment Date</th><th>CGPA</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="panel"><h2>Academic Summary</h2><div class="stats">
+<div class="stat"><small>TOTAL STUDENTS</small><strong id="count">0</strong></div>
+<div class="stat"><small>AVERAGE CGPA</small><strong id="average">0.00</strong></div>
+<div class="stat"><small>ACADEMIC STATUS</small><strong id="status">No records</strong></div>
+</div><p id="summary">Students: 0 | Avg CGPA: 0.00</p></section>
+<p class="muted">Demo note: this prototype stores demo data in your browser's local storage. The Java project described in the documentation uses JavaFX and students.csv.</p>
+</main>
+<script>
+const seed=[
+{roll:"23CS101",name:"Ananya Rao",branch:"CSE",date:"2026-11-28",cgpa:8.90},
+{roll:"23EC104",name:"Rohan Kulkarni",branch:"ECE",date:"2026-11-22",cgpa:8.15},
+{roll:"23ME112",name:"Karthik Nair",branch:"MECH",date:"2026-11-25",cgpa:7.80},
+{roll:"23CS118",name:"Sneha Reddy",branch:"CSE",date:"2026-11-26",cgpa:9.15}
+];
+let students=JSON.parse(localStorage.getItem("srms_students")||"null")||seed;
+let selected=null;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("srms_students",JSON.stringify(students))}
+function render(){
+ const q=$("search").value.trim().toLowerCase(), b=$("filter").value;
+ const shown=students.filter(s=>(b==="All"||s.branch===b)&&(!q||s.roll.toLowerCase().includes(q)||s.name.toLowerCase().includes(q)));
+ $("rows").innerHTML=shown.map(s=>`<tr data-roll="${esc(s.roll)}" class="${selected===s.roll?"selected":""}"><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.branch)}</td><td>${esc(s.date)}</td><td>${Number(s.cgpa).toFixed(2)}</td></tr>`).join("");
+ document.querySelectorAll("#rows tr").forEach(tr=>tr.addEventListener("click",()=>{selected=tr.dataset.roll;render()}));
+ const avg=students.length?students.reduce((a,s)=>a+Number(s.cgpa),0)/students.length:0;
+ $("count").textContent=students.length;$("average").textContent=avg.toFixed(2);
+ $("status").textContent=students.length?(avg<6.5?"Needs Attention":"Healthy"):"No records";
+ $("summary").textContent=`Students: ${students.length} | Avg CGPA: ${avg.toFixed(2)}${students.length&&avg<6.5?" [ALERT: Below 6.5]":""}`;
+ $("summary").classList.toggle("alert",students.length>0&&avg<6.5);
+}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("studentForm").addEventListener("submit",e=>{
+ e.preventDefault();const s={roll:$("roll").value.trim(),name:$("name").value.trim(),branch:$("branch").value,date:$("date").value,cgpa:Number($("cgpa").value)};
+ if(!s.roll||!s.name||!s.date){$("message").textContent="Please complete all required fields.";return}
+ if(students.some(x=>x.roll.toLowerCase()===s.roll.toLowerCase())){$("message").textContent="A student with this roll number already exists.";return}
+ if(!Number.isFinite(s.cgpa)||s.cgpa<0||s.cgpa>10){$("message").textContent="CGPA must be between 0 and 10.";return}
+ students.push(s);save();e.target.reset();$("message").textContent="Student added successfully.";render();
+});
+$("delete").addEventListener("click",()=>{if(!selected){$("message").textContent="Select a student row first.";return}students=students.filter(s=>s.roll!==selected);selected=null;save();render();$("message").textContent="Selected record deleted."});
+$("search").addEventListener("input",render);$("filter").addEventListener("change",render);
+$("export").addEventListener("click",()=>{const csv=["Roll No,Name,Branch,Enrollment Date,CGPA",...students.map(s=>[s.roll,s.name,s.branch,s.date,s.cgpa].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(","))].join("\\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="students.csv";a.click();URL.revokeObjectURL(a.href)});
+render();
+</script></body></html>
